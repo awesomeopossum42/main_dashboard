@@ -236,7 +236,7 @@
 
     .chart {
       width: 100%;
-      height: 280px;
+      height: 300px;
     }
 
     .insight-box {
@@ -602,22 +602,39 @@
       const options = {
         backgroundColor: 'transparent',
         legend: { position: 'top', textStyle: { color: '#16324f', fontSize: 12 } },
-        chartArea: { left: 70, top: 44, right: 20, bottom: 40, width: '85%', height: '68%' },
+        chartArea: { left: 70, top: 44, right: 70, bottom: 40, width: '78%', height: '68%' },
         hAxis: { textStyle: { color: '#5c6f82' } },
-        vAxis: { textStyle: { color: '#5c6f82' }, gridlines: { color: '#e8eef6' } },
-        colors: ['#123b66', '#f28c28', '#7b6fd6'],
-        annotations: { textStyle: { fontSize: 10, color: '#16324f', bold: true } },
-        pointSize: 6
+        vAxes: {
+          0: {
+            title: 'Spend / Revenue',
+            titleTextStyle: { color: '#5c6f82', italic: false, fontSize: 12 },
+            textStyle: { color: '#5c6f82' },
+            gridlines: { color: '#e8eef6' }
+          },
+          1: {
+            title: 'Conversions',
+            titleTextStyle: { color: '#5c6f82', italic: false, fontSize: 12 },
+            textStyle: { color: '#5c6f82' },
+            gridlines: { color: 'transparent' }
+          }
+        },
+        seriesType: 'bars',
+        series: {
+          0: { type: 'bars', targetAxisIndex: 0, color: '#dbe8f5' },
+          1: { type: 'line', targetAxisIndex: 0, color: '#f28c28', lineWidth: 3, pointSize: 7 },
+          2: { type: 'line', targetAxisIndex: 1, color: '#7b6fd6', lineWidth: 3, pointSize: 7 }
+        },
+        annotations: { textStyle: { fontSize: 10, color: '#16324f', bold: true } }
       };
 
-      new google.visualization.LineChart(document.getElementById('trendChart')).draw(dt, options);
+      new google.visualization.ComboChart(document.getElementById('trendChart')).draw(dt, options);
 
       if (grouped.length) {
         const first = grouped[0][1];
         const last = grouped[grouped.length - 1][1];
         const revGrowth = safeDivide(last.revenue - first.revenue, first.revenue);
         document.getElementById('trendInsight').innerHTML =
-          `<strong>Insight:</strong> Revenue moved from <strong>${fmtCurrency(first.revenue)}</strong> to <strong>${fmtCurrency(last.revenue)}</strong> across the visible period, a change of <strong>${fmtPct1(revGrowth)}</strong>. This view supports pacing decisions and budget reallocation conversations.`;
+          `<strong>Insight:</strong> Revenue moved from <strong>${fmtCurrency(first.revenue)}</strong> to <strong>${fmtCurrency(last.revenue)}</strong> across the visible period, a change of <strong>${fmtPct1(revGrowth)}</strong>.`;
       } else {
         document.getElementById('trendInsight').innerHTML = '<strong>Insight:</strong> No data available for the selected filter combination.';
       }
@@ -784,8 +801,8 @@
       svg.selectAll('*').remove();
 
       const width = svg.node().clientWidth || 620;
-      const height = svg.node().clientHeight || 280;
-      const margin = { top: 24, right: 16, bottom: 50, left: 140 };
+      const height = svg.node().clientHeight || 300;
+      const margin = { top: 34, right: 18, bottom: 18, left: 150 };
       const innerW = width - margin.left - margin.right;
       const innerH = height - margin.top - margin.bottom;
 
@@ -808,34 +825,51 @@
 
       if (!matrix.length) return;
 
-      const x = d3.scaleBand().domain(channels).range([0, innerW]).padding(0.08);
-      const y = d3.scaleBand().domain(audiences).range([0, innerH]).padding(0.08);
+      const x = d3.scaleBand().domain(channels).range([0, innerW]).paddingInner(0.03).paddingOuter(0.01);
+      const y = d3.scaleBand().domain(audiences).range([0, innerH]).paddingInner(0.03).paddingOuter(0.01);
 
       const maxVal = d3.max(matrix, d => d.value);
       const minVal = d3.min(matrix, d => d.value);
 
       let color;
       if (metricFocus === 'cpa') {
-        color = d3.scaleLinear()
-          .domain([minVal, (minVal + maxVal) / 2, maxVal])
-          .range(['#dcefe6', '#fde2c5', '#f4b1b7']);
+        color = d3.scaleSequential()
+          .domain([maxVal, minVal])
+          .interpolator(d3.interpolateRgbBasis(['#fff5eb', '#fdd0a2', '#9ecae1', '#084594']));
       } else {
-        color = d3.scaleLinear()
-          .domain([minVal, (minVal + maxVal) / 2, maxVal])
-          .range(['#e8f1f8', '#fde2c5', '#123b66']);
+        color = d3.scaleSequential()
+          .domain([minVal, maxVal])
+          .interpolator(d3.interpolateRgbBasis(['#f7fbff', '#dbe8f5', '#8fb8de', '#123b66']));
       }
 
-      g.append('g')
-        .call(d3.axisTop(x))
-        .call(g => g.selectAll('text').attr('fill', '#16324f').style('font-size', '11px').style('font-weight', '700'))
-        .call(g => g.selectAll('line,path').attr('stroke', '#d9e2f0'));
+      // Column labels
+      g.selectAll('.col-label')
+        .data(channels)
+        .enter()
+        .append('text')
+        .attr('class', 'col-label')
+        .attr('x', d => x(d) + x.bandwidth() / 2)
+        .attr('y', -10)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#16324f')
+        .style('font-size', '11px')
+        .style('font-weight', '700')
+        .text(d => d);
 
-      g.append('g')
-        .call(d3.axisLeft(y))
-        .call(g => g.selectAll('text').attr('fill', '#16324f').style('font-size', '11px'))
-        .call(g => g.selectAll('line,path').attr('stroke', '#d9e2f0'));
+      // Row labels
+      g.selectAll('.row-label')
+        .data(audiences)
+        .enter()
+        .append('text')
+        .attr('class', 'row-label')
+        .attr('x', -12)
+        .attr('y', d => y(d) + y.bandwidth() / 2 + 4)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#16324f')
+        .style('font-size', '11px')
+        .text(d => d);
 
-      const cells = g.selectAll('g.cell')
+      const cells = g.selectAll('.cell')
         .data(matrix)
         .enter()
         .append('g')
@@ -843,31 +877,36 @@
         .attr('transform', d => `translate(${x(d.channel)},${y(d.audience)})`);
 
       cells.append('rect')
-        .attr('rx', 10)
-        .attr('ry', 10)
         .attr('width', x.bandwidth())
         .attr('height', y.bandwidth())
+        .attr('rx', 4)
+        .attr('ry', 4)
         .attr('fill', d => color(d.value))
         .attr('stroke', '#ffffff')
-        .attr('stroke-width', 1.5);
+        .attr('stroke-width', 1.1);
 
       cells.append('text')
         .attr('x', x.bandwidth() / 2)
         .attr('y', y.bandwidth() / 2 + 4)
         .attr('text-anchor', 'middle')
         .attr('fill', d => {
-          return (metricFocus !== 'cpa' && d.value > (minVal + maxVal) / 1.8) ? '#ffffff' : '#16324f';
+          const threshold = metricFocus === 'cpa'
+            ? minVal + (maxVal - minVal) * 0.45
+            : minVal + (maxVal - minVal) * 0.62;
+          return (metricFocus === 'cpa' ? d.value <= threshold : d.value >= threshold) ? '#ffffff' : '#16324f';
         })
         .style('font-size', '10px')
         .style('font-weight', '700')
-        .text(d => metricFocus === 'cpa' ? fmtCurrency(d.value) : (metricFocus === 'roas' ? d.value.toFixed(2) + 'x' : fmtPct2(d.value)));
+        .text(d => metricFocus === 'cpa'
+          ? fmtCurrency(d.value)
+          : (metricFocus === 'roas' ? d.value.toFixed(2) + 'x' : fmtPct2(d.value)));
 
       const combos = [...matrix].sort((a,b) => metricFocus === 'cpa' ? a.value - b.value : b.value - a.value);
       if (combos.length) {
         const best = combos[0];
         const valText = metricFocus === 'cpa' ? fmtCurrency(best.value) : (metricFocus === 'roas' ? best.value.toFixed(2)+'x' : fmtPct2(best.value));
         document.getElementById('heatmapInsight').innerHTML =
-          `<strong>Insight:</strong> The strongest visible audience-channel combination is <strong>${best.audience}</strong> via <strong>${best.channel}</strong>, with <strong>${valText}</strong> on the selected metric. This helps frame targeting and audience strategy.`;
+          `<strong>Insight:</strong> The strongest visible audience-channel combination is <strong>${best.audience}</strong> via <strong>${best.channel}</strong>, with <strong>${valText}</strong> on the selected metric.`;
       } else {
         document.getElementById('heatmapInsight').innerHTML = '<strong>Insight:</strong> No audience-channel data available for the selected filters.';
       }
