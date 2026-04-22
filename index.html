@@ -16,6 +16,15 @@
       --accent: #123b66;
       --accent-2: #2d5b8f;
       --accent-3: #6f8fb3;
+      --accent-4: #8fb8de;
+      --accent-orange: #f28c28;
+      --accent-orange-soft: #fde2c5;
+      --accent-green: #3f8f6b;
+      --accent-green-soft: #dcefe6;
+      --accent-purple: #7b6fd6;
+      --accent-purple-soft: #ebe7ff;
+      --accent-red: #c95d63;
+      --accent-red-soft: #f7dadd;
       --soft: #f4f8fc;
       --shadow: 0 10px 28px rgba(18, 59, 102, 0.08);
       --radius: 18px;
@@ -154,6 +163,40 @@
       font-size: 12px;
       color: var(--muted);
     }
+
+    .kpi {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 6px;
+      height: 100%;
+      border-radius: 18px 0 0 18px;
+      background: var(--accent);
+    }
+
+    .kpi:nth-child(1) { background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%); }
+    .kpi:nth-child(1)::before { background: var(--accent); }
+
+    .kpi:nth-child(2) { background: linear-gradient(180deg, #fff9f1 0%, #ffffff 100%); }
+    .kpi:nth-child(2)::before { background: var(--accent-orange); }
+
+    .kpi:nth-child(3) { background: linear-gradient(180deg, #f4faf7 0%, #ffffff 100%); }
+    .kpi:nth-child(3)::before { background: var(--accent-green); }
+
+    .kpi:nth-child(4) { background: linear-gradient(180deg, #f6f8fd 0%, #ffffff 100%); }
+    .kpi:nth-child(4)::before { background: var(--accent-purple); }
+
+    .kpi:nth-child(5) { background: linear-gradient(180deg, #fff9f1 0%, #ffffff 100%); }
+    .kpi:nth-child(5)::before { background: var(--accent-orange); }
+
+    .kpi:nth-child(6) { background: linear-gradient(180deg, #fcf7f7 0%, #ffffff 100%); }
+    .kpi:nth-child(6)::before { background: var(--accent-red); }
 
     .grid {
       display: grid;
@@ -362,7 +405,7 @@
       <div class="card">
         <h3>Audience Effectiveness Heatmap</h3>
         <div class="subtitle">Helps identify where engagement and conversion quality are strongest by audience and channel combination.</div>
-        <div id="heatmapChart" class="chart"></div>
+        <svg id="heatmapChart" class="chart"></svg>
         <div class="insight-box" id="heatmapInsight"></div>
       </div>
 
@@ -409,6 +452,30 @@
     const fmtPct1 = d3.format(".1%");
     const fmtPct2 = d3.format(".2%");
     const fmtNum = d3.format(",.0f");
+
+    const channelColors = {
+      'Email': '#123b66',
+      'WhatsApp': '#f28c28',
+      'Search': '#2d5b8f',
+      'Paid Social': '#7b6fd6',
+      'Display': '#8fb8de'
+    };
+
+    const channelSoftColors = {
+      'Email': '#dbe8f5',
+      'WhatsApp': '#fde2c5',
+      'Search': '#d9e7f6',
+      'Paid Social': '#ebe7ff',
+      'Display': '#e8f1f8'
+    };
+
+    function colorForChannel(channel) {
+      return channelColors[channel] || '#123b66';
+    }
+
+    function softColorForChannel(channel) {
+      return channelSoftColors[channel] || '#dbe8f5';
+    }
 
     function setStatus(msg) {
       document.getElementById('statusText').textContent = msg;
@@ -538,7 +605,7 @@
         chartArea: { left: 70, top: 44, right: 20, bottom: 40, width: '85%', height: '68%' },
         hAxis: { textStyle: { color: '#5c6f82' } },
         vAxis: { textStyle: { color: '#5c6f82' }, gridlines: { color: '#e8eef6' } },
-        colors: ['#123b66', '#2d5b8f', '#6f8fb3'],
+        colors: ['#123b66', '#f28c28', '#7b6fd6'],
         annotations: { textStyle: { fontSize: 10, color: '#16324f', bold: true } },
         pointSize: 6
       };
@@ -637,15 +704,15 @@
 
       nodes.append('circle')
         .attr('r', d => r(d.spend))
-        .attr('fill', '#2d5b8f')
-        .attr('fill-opacity', 0.22)
-        .attr('stroke', '#123b66')
-        .attr('stroke-width', 2);
+        .attr('fill', d => softColorForChannel(d.channel))
+        .attr('fill-opacity', 0.95)
+        .attr('stroke', d => colorForChannel(d.channel))
+        .attr('stroke-width', 2.5);
 
       nodes.append('text')
         .attr('text-anchor', 'middle')
         .attr('dy', '-0.1em')
-        .attr('fill', '#123b66')
+        .attr('fill', d => colorForChannel(d.channel))
         .style('font-weight', '700')
         .style('font-size', '12px')
         .text(d => d.channel);
@@ -679,8 +746,12 @@
       const dt = new google.visualization.DataTable();
       dt.addColumn('string', 'Campaign');
       dt.addColumn('number', 'Revenue');
+      dt.addColumn({type:'string', role:'style'});
       dt.addColumn({type:'string', role:'annotation'});
-      byCampaign.forEach(d => dt.addRow([d.name, d.revenue, fmtCurrency(d.revenue)]));
+      byCampaign.forEach(d => {
+        const channel = d.name.split(' | ')[0];
+        dt.addRow([d.name, d.revenue, `color: ${colorForChannel(channel)}`, fmtCurrency(d.revenue)]);
+      });
 
       const options = {
         backgroundColor: 'transparent',
@@ -691,8 +762,7 @@
           gridlines: { color: '#e8eef6' }
         },
         vAxis: { textStyle: { color: '#16324f', fontSize: 11 } },
-        annotations: { textStyle: { color: '#16324f', bold: true } },
-        colors: ['#123b66']
+        annotations: { textStyle: { color: '#16324f', bold: true } }
       };
 
       new google.visualization.BarChart(document.getElementById('campaignBarChart')).draw(dt, options);
@@ -710,54 +780,91 @@
       const audiences = [...new Set(state.filteredData.map(d => d.audience))];
       const channels = [...new Set(state.filteredData.map(d => d.channel))];
 
-      const dt = new google.visualization.DataTable();
-      dt.addColumn('string', 'Audience / Channel');
-      channels.forEach(ch => {
-        dt.addColumn('number', ch);
-        dt.addColumn({type:'string', role:'annotation'});
-      });
+      const svg = d3.select('#heatmapChart');
+      svg.selectAll('*').remove();
 
+      const width = svg.node().clientWidth || 620;
+      const height = svg.node().clientHeight || 280;
+      const margin = { top: 24, right: 16, bottom: 50, left: 140 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+
+      const g = svg
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .append('g')
+        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const matrix = [];
       audiences.forEach(aud => {
-        const row = [aud];
         channels.forEach(ch => {
           const subset = state.filteredData.filter(d => d.audience === aud && d.channel === ch);
           const s = summarize(subset);
-          const val = metricFocus === 'roas' ? s.roas :
-                      metricFocus === 'conversion_rate' ? s.conversion_rate :
-                      metricFocus === 'ctr' ? s.ctr : s.cpa;
-          row.push(val);
-          row.push(metricFocus === 'cpa' ? fmtCurrency(val) : (metricFocus === 'roas' ? val.toFixed(2)+'x' : fmtPct2(val)));
+          const value = metricFocus === 'roas' ? s.roas :
+                        metricFocus === 'conversion_rate' ? s.conversion_rate :
+                        metricFocus === 'ctr' ? s.ctr : s.cpa;
+          matrix.push({ audience: aud, channel: ch, value });
         });
-        dt.addRow(row);
       });
 
-      const options = {
-        backgroundColor: 'transparent',
-        legend: 'none',
-        chartArea: { left: 100, top: 20, right: 20, bottom: 30, width: '78%', height: '80%' },
-        annotations: { textStyle: { fontSize: 10, color: '#16324f', bold: true } },
-        colors: ['#dfe9f5', '#123b66'],
-        hAxis: { textStyle: { color: '#5c6f82' } },
-        vAxis: { textStyle: { color: '#16324f' } }
-      };
+      if (!matrix.length) return;
 
-      new google.visualization.BarChart(document.getElementById('heatmapChart')).draw(dt, options);
+      const x = d3.scaleBand().domain(channels).range([0, innerW]).padding(0.08);
+      const y = d3.scaleBand().domain(audiences).range([0, innerH]).padding(0.08);
 
-      const combos = [];
-      audiences.forEach(aud => channels.forEach(ch => {
-        const subset = state.filteredData.filter(d => d.audience === aud && d.channel === ch);
-        const s = summarize(subset);
-        combos.push({
-          audience: aud,
-          channel: ch,
-          value: metricFocus === 'roas' ? s.roas :
-                 metricFocus === 'conversion_rate' ? s.conversion_rate :
-                 metricFocus === 'ctr' ? s.ctr : s.cpa
-        });
-      }));
+      const maxVal = d3.max(matrix, d => d.value);
+      const minVal = d3.min(matrix, d => d.value);
 
+      let color;
+      if (metricFocus === 'cpa') {
+        color = d3.scaleLinear()
+          .domain([minVal, (minVal + maxVal) / 2, maxVal])
+          .range(['#dcefe6', '#fde2c5', '#f4b1b7']);
+      } else {
+        color = d3.scaleLinear()
+          .domain([minVal, (minVal + maxVal) / 2, maxVal])
+          .range(['#e8f1f8', '#fde2c5', '#123b66']);
+      }
+
+      g.append('g')
+        .call(d3.axisTop(x))
+        .call(g => g.selectAll('text').attr('fill', '#16324f').style('font-size', '11px').style('font-weight', '700'))
+        .call(g => g.selectAll('line,path').attr('stroke', '#d9e2f0'));
+
+      g.append('g')
+        .call(d3.axisLeft(y))
+        .call(g => g.selectAll('text').attr('fill', '#16324f').style('font-size', '11px'))
+        .call(g => g.selectAll('line,path').attr('stroke', '#d9e2f0'));
+
+      const cells = g.selectAll('g.cell')
+        .data(matrix)
+        .enter()
+        .append('g')
+        .attr('class', 'cell')
+        .attr('transform', d => `translate(${x(d.channel)},${y(d.audience)})`);
+
+      cells.append('rect')
+        .attr('rx', 10)
+        .attr('ry', 10)
+        .attr('width', x.bandwidth())
+        .attr('height', y.bandwidth())
+        .attr('fill', d => color(d.value))
+        .attr('stroke', '#ffffff')
+        .attr('stroke-width', 1.5);
+
+      cells.append('text')
+        .attr('x', x.bandwidth() / 2)
+        .attr('y', y.bandwidth() / 2 + 4)
+        .attr('text-anchor', 'middle')
+        .attr('fill', d => {
+          return (metricFocus !== 'cpa' && d.value > (minVal + maxVal) / 1.8) ? '#ffffff' : '#16324f';
+        })
+        .style('font-size', '10px')
+        .style('font-weight', '700')
+        .text(d => metricFocus === 'cpa' ? fmtCurrency(d.value) : (metricFocus === 'roas' ? d.value.toFixed(2) + 'x' : fmtPct2(d.value)));
+
+      const combos = [...matrix].sort((a,b) => metricFocus === 'cpa' ? a.value - b.value : b.value - a.value);
       if (combos.length) {
-        const best = combos.sort((a,b) => metricFocus === 'cpa' ? a.value - b.value : b.value - a.value)[0];
+        const best = combos[0];
         const valText = metricFocus === 'cpa' ? fmtCurrency(best.value) : (metricFocus === 'roas' ? best.value.toFixed(2)+'x' : fmtPct2(best.value));
         document.getElementById('heatmapInsight').innerHTML =
           `<strong>Insight:</strong> The strongest visible audience-channel combination is <strong>${best.audience}</strong> via <strong>${best.channel}</strong>, with <strong>${valText}</strong> on the selected metric. This helps frame targeting and audience strategy.`;
